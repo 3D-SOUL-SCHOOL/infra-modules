@@ -53,6 +53,16 @@ jobs:
             echo "::endgroup::"
           done
 
+      # Proveedores simulados (mock_provider) o sin credenciales: no tocan AWS ni Supabase.
+      - name: Pruebas (tofu test)
+        run: |
+          set -euo pipefail
+          for m in modules/*/; do
+            echo "::group::${m}"
+            (cd "$m" && tofu test)
+            echo "::endgroup::"
+          done
+
   tflint:
     name: TFLint
     runs-on: ubuntu-latest

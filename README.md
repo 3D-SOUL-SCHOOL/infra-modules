@@ -40,12 +40,17 @@ Requisitos: OpenTofu ≥ 1.10, TFLint 0.66 y Trivy.
 tofu fmt -check -recursive
 
 for m in modules/*/; do
-  (cd "$m" && tofu init -backend=false && tofu validate)
+  (cd "$m" && tofu init -backend=false && tofu validate && tofu test)
   tflint --chdir "$m" --config "$PWD/.tflint.hcl"
 done
 
 trivy config .
 ```
+
+Las pruebas están en `modules/<m>/tests/*.tftest.hcl` y no tocan AWS ni Supabase: usan
+`mock_provider` o, en `aws-oidc-role`, el proveedor de AWS sin credenciales y solo `plan`, para
+comprobar el JSON real de las políticas (`aws_iam_policy_document` se calcula en local) y
+sustituir con `override_data` el único data source que llamaría a AWS.
 
 La CI (`.github/workflows/ci.yml`) ejecuta lo mismo en cada PR y en `main`. Las excepciones de
 Trivy van en el código con `trivy:ignore:<ID>` y su motivo.
