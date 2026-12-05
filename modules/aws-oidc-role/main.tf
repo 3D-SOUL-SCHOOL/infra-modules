@@ -10,10 +10,10 @@ locals {
   oidc_host = "token.actions.githubusercontent.com"
 
   # Sub clásico `repo:<org>/<repo>` o el inmutable con IDs si el repo lo usa (ver README.md).
-  prefijo_sub = coalesce(var.prefijo_sub, "repo:${var.repositorio}")
+  prefijo_sub = var.prefijo_sub != null ? var.prefijo_sub : "repo:${var.repositorio}"
   sujetos     = [for entorno in var.entornos_github : "${local.prefijo_sub}:environment:${entorno}"]
 
-  proveedor_oidc_arn = coalesce(var.proveedor_oidc_arn, try(data.aws_iam_openid_connect_provider.github[0].arn, null))
+  proveedor_oidc_arn = var.proveedor_oidc_arn != null ? var.proveedor_oidc_arn : one(data.aws_iam_openid_connect_provider.github[*].arn)
 }
 
 # El proveedor ya existe en la cuenta (lo creó CloudFormation, D6): solo se busca.

@@ -48,10 +48,10 @@ variable "tamano_instancia" {
   default     = null
 
   validation {
-    condition = var.tamano_instancia == null || contains([
+    condition = var.tamano_instancia == null || try(contains([
       "nano", "micro", "small", "medium", "large", "xlarge", "2xlarge", "4xlarge", "8xlarge",
       "12xlarge", "16xlarge",
-    ], coalesce(var.tamano_instancia, "nano"))
+    ], var.tamano_instancia), false)
     error_message = "Tamaño de instancia no válido (nano, micro, small, medium, large, xlarge, 2xlarge…16xlarge)."
   }
 }

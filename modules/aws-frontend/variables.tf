@@ -32,7 +32,7 @@ variable "dominio" {
   default     = null
 
   validation {
-    condition     = var.dominio == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", coalesce(var.dominio, "x.es")))
+    condition     = var.dominio == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", var.dominio))
     error_message = "El dominio tiene que ser un nombre DNS completo en minúsculas, sin punto final ni comodines."
   }
 }
@@ -76,7 +76,7 @@ variable "politica_csp" {
   default     = null
 
   validation {
-    condition     = var.politica_csp == null || length(coalesce(var.politica_csp, "x")) > 0
+    condition     = var.politica_csp == null || try(trimspace(var.politica_csp) != "", false)
     error_message = "La política CSP no puede ser una cadena vacía; usa `null` para no enviarla."
   }
 }

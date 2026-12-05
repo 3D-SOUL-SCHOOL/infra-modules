@@ -4,11 +4,6 @@
 # del subdominio → CloudFront, y los crea la acción `dns` de deploy-workflows con la API del
 # proveedor del cliente. El CNAME de validación se deja puesto para que ACM renueve solo.
 
-locals {
-  con_dominio      = var.dominio != null
-  usar_certificado = local.con_dominio && var.certificado_validado
-}
-
 resource "aws_acm_certificate" "this" {
   count    = local.con_dominio ? 1 : 0
   provider = aws.us_east_1

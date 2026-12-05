@@ -40,7 +40,7 @@ variable "prefijo_sub" {
   default     = null
 
   validation {
-    condition     = var.prefijo_sub == null || can(regex("^repo:[^*?:]+$", coalesce(var.prefijo_sub, "repo:x")))
+    condition     = var.prefijo_sub == null || can(regex("^repo:[^*?:]+$", var.prefijo_sub))
     error_message = "Tiene que empezar por `repo:` y no llevar comodines (`*`, `?`) ni `:` después."
   }
 }
@@ -64,7 +64,7 @@ variable "proveedor_oidc_arn" {
   default     = null
 
   validation {
-    condition     = var.proveedor_oidc_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:oidc-provider/token\\.actions\\.githubusercontent\\.com$", coalesce(var.proveedor_oidc_arn, "x")))
+    condition     = var.proveedor_oidc_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:oidc-provider/token\\.actions\\.githubusercontent\\.com$", var.proveedor_oidc_arn))
     error_message = "Tiene que ser el ARN del proveedor OIDC `token.actions.githubusercontent.com`."
   }
 }
@@ -121,7 +121,7 @@ variable "limite_permisos_arn" {
   default     = null
 
   validation {
-    condition     = var.limite_permisos_arn == null || can(regex("^arn:aws[a-z-]*:iam::(aws|[0-9]{12}):policy/.+$", coalesce(var.limite_permisos_arn, "x")))
+    condition     = var.limite_permisos_arn == null || can(regex("^arn:aws[a-z-]*:iam::(aws|[0-9]{12}):policy/.+$", var.limite_permisos_arn))
     error_message = "Tiene que ser el ARN de una política IAM."
   }
 }
