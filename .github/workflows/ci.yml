@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# La org solo permite actions de GitHub y unas pocas más (setup-opentofu entre ellas): TFLint y
+# Trivy se descargan de su release y se verifica el SHA-256 del fichero descargado. Para subir
+# de versión, copia el hash de `checksums.txt` / `trivy_<v>_checksums.txt` de la release nueva.
+env:
+  TFLINT_VERSION: v0.66.0
+  TFLINT_SHA256: 22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+
+jobs:
+  tofu:
+    name: OpenTofu ${{ matrix.tofu }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # La mínima que declaran los módulos (required_version) y la última.
+        tofu: ["1.10.x", "1.13.x"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ matrix.tofu }}
+          tofu_wrapper: false
+
+      - name: Formato
+        run: tofu fmt -check -recursive -diff
+
+      # OpenTofu 1.10 no valida un módulo suelto que declara configuration_aliases (p. ej.
+      # aws.us_east_1 en aws-frontend) porque nadie le pasa ese proveedor; 1.11+ sí. Para validar
+      # igual en todas las versiones se declara cada alias en un fichero temporal que se borra.
+      - name: Validar módulos
+        run: |
+          set -euo pipefail
+          for m in modules/*/; do
+            echo "::group::${m}"
+            temporal="${m}zz_ci_alias_proveedores.tf"
+            { grep -ho 'configuration_aliases *= *\[[^]]*\]' "$m"*.tf || true; } \
+              | { grep -o '[a-z0-9_-]*\.[a-z0-9_]*' || true; } \
+              | while IFS=. read -r proveedor alias; do
+                  printf 'provider "%s" {\n  alias = "%s"\n}\n' "$proveedor" "$alias"
+                done > "$temporal"
+            (cd "$m" && tofu init -backend=false -input=false && tofu validate)
+            rm -f "$temporal"
+            echo "::endgroup::"
+          done
+
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar TFLint
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSLo tflint.zip "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/tflint_linux_amd64.zip"
+          echo "${TFLINT_SHA256}  tflint.zip" | sha256sum -c -
+          unzip -q tflint.zip -d tflint-bin
+          echo "${RUNNER_TEMP}/tflint-bin" >> "$GITHUB_PATH"
+
+      - name: Plugins de TFLint
+        env:
+          # Evita el límite de peticiones anónimas a la API de GitHub al bajar el ruleset de AWS.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+      - name: TFLint por módulo
+        run: |
+          set -euo pipefail
+          for m in modules/*/; do
+            echo "::group::${m}"
+            tflint --chdir "$m" --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact
+            echo "::endgroup::"
+          done
+
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Trivy
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archivo="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLo "$archivo" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${archivo}"
+          echo "${TRIVY_SHA256}  ${archivo}" | sha256sum -c -
+          mkdir trivy-bin
+          tar -xzf "$archivo" -C trivy-bin trivy
+          echo "${RUNNER_TEMP}/trivy-bin" >> "$GITHUB_PATH"
+
+      - name: Trivy config
+        run: trivy config --exit-code 1 --severity LOW,MEDIUM,HIGH,CRITICAL .

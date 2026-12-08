@@ -1,0 +1,20 @@
+# OpenTofu
+.terraform/
+.tofu/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+*_override.tf
+# Los módulos no fijan el lock: lo fija la configuración raíz que los usa (tenant-<slug>/infra).
+.terraform.lock.hcl
+
+# Secretos: nunca en el repo
+.env
+.env.*
+*.tfvars
+!examples/**/*.tfvars
+
+# Editor y sistema
+.DS_Store
+.idea/
