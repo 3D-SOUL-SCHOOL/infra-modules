@@ -44,12 +44,22 @@ jobs:
       - name: Formato
         run: tofu fmt -check -recursive -diff
 
+      # OpenTofu 1.10 no valida un módulo suelto que declara configuration_aliases (p. ej.
+      # aws.us_east_1 en aws-frontend) porque nadie le pasa ese proveedor; 1.11+ sí. Para validar
+      # igual en todas las versiones se declara cada alias en un fichero temporal que se borra.
       - name: Validar módulos
         run: |
           set -euo pipefail
           for m in modules/*/; do
             echo "::group::${m}"
+            temporal="${m}zz_ci_alias_proveedores.tf"
+            { grep -ho 'configuration_aliases *= *\[[^]]*\]' "$m"*.tf || true; } \
+              | { grep -o '[a-z0-9_-]*\.[a-z0-9_]*' || true; } \
+              | while IFS=. read -r proveedor alias; do
+                  printf 'provider "%s" {\n  alias = "%s"\n}\n' "$proveedor" "$alias"
+                done > "$temporal"
             (cd "$m" && tofu init -backend=false -input=false && tofu validate)
+            rm -f "$temporal"
             echo "::endgroup::"
           done
 
